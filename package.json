@@ -1,6 +1,6 @@
 {
   "name": "com.se7en.applovin",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "displayName": "Unity AppLovin MAX Service",
   "description": "AppLovin MAX Mediation Ads Service Adapter with Mediation Network Setup and Auto-Integration for Unity Core Framework.",
   "unity": "2021.3",

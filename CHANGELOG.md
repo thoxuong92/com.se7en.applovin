@@ -2,6 +2,16 @@
 
 All notable changes to this package will be documented in this file.
 
+## [1.0.4] - 2026-11-30
+### Fixed
+- Ad revenue was reported twice in games that run their own AppLovin MAX code. The package read `SDKMax` from `Info*.json` and initialized MAX a second time; MAX revenue callbacks are global static events, so the package also reported revenue for the game's own ads. The package now initializes MAX and binds revenue callbacks only when `Info*.json` has `"SE7ENManageMax": "true"` (new checkbox in the Setup window). Default is off: `AdsService` runs in mock mode and logs why.
+- **Lưu Cấu Hình Vào Resources** overwrote the whole `Info*.json`, deleting other keys such as `AdjustToken`. It now updates only the AppLovin keys and keeps the rest of the file.
+- Removed **Copy Android AAR Plugins** and `LibAar~/ads_resource.aar`. The AAR had backslash path separators and a malformed `values.xml`, which broke Android builds, and nothing in the package used its resources. The Setup window offers to delete an `Assets/Plugins/Android/ads_resource.aar` left by older versions.
+
+### Changed
+- The Setup window opens the config file the game already uses (`Info_Android.json`, then `Info.json`, then `Info_iOS.json`) and reloads the values when switching file, instead of always starting on `Info.json`.
+- Config values are read with a regex parser that also accepts unquoted `true` / `false` / numbers.
+
 ## [1.0.3] - 2026-11-30
 ### Changed
 - `author.name` is now `SE7EN` (was `joukyuu`), so Unity Package Manager lists the package under "Packages - SE7EN".

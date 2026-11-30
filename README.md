@@ -21,9 +21,27 @@ Package module tích hợp giải pháp trung gian quảng cáo (**Mediation Ads
 3. **Unity Editor Setup Tool & Scoped Registries**:
    - Menu: **`Unity Core > AppLovin MAX > Integration & Mediation Setup`**.
    - Tự động cấu hình Scoped Registries cho AppLovin và OpenUPM trong `Packages/manifest.json`.
+   - Ghi SDK Key / Ad Unit ID vào `Assets/Resources/Info_Android.json` (hoặc `Info.json`, `Info_iOS.json`). Chỉ sửa các khoá của AppLovin (`SDKMax`, `AppOpen`, `Banner`, `Interstitial`, `Rewarded`, `BannerPosition`, `SE7ENManageMax`), giữ nguyên mọi khoá khác như `AdjustToken`.
 
 4. **IL2CPP Stripping Safe**:
    - Kèm file `link.xml` bảo vệ các symbol của MAX SDK khi build release với Managed Stripping Level = High.
+
+---
+
+## ⚠️ Ai Khởi Tạo AppLovin MAX (tránh đếm doanh thu hai lần)
+
+Callback doanh thu của MAX (`OnAdRevenuePaidEvent`) là sự kiện tĩnh dùng chung: ai gắn vào cũng nhận doanh thu của **mọi** quảng cáo hiển thị. Nếu game đã có code quảng cáo riêng (tự gọi `MaxSdk.InitializeSdk` và tự báo doanh thu) mà package cũng khởi tạo MAX, mỗi lượt hiển thị bị báo doanh thu **hai lần** lên Firebase / Adjust / AppsFlyer.
+
+Vì vậy package chỉ khởi tạo MAX khi được bật rõ ràng:
+
+| `SE7ENManageMax` trong `Info*.json` | Package làm gì |
+|---|---|
+| không có / `"false"` (mặc định) | Không khởi tạo MAX, không gắn callback doanh thu. `AdsService` chạy chế độ giả lập. Dùng khi game có code quảng cáo riêng. |
+| `"true"` | Khởi tạo MAX bằng `SDKMax`, tự tải / hiển thị quảng cáo và báo doanh thu. Khi đó code của game **không** được tự khởi tạo MAX hay tự báo doanh thu. |
+
+Bật / tắt bằng ô **"Package SE7EN khởi tạo MAX…"** trong cửa sổ Setup rồi bấm **Lưu Cấu Hình Vào Resources**.
+
+Bản 1.0.3 trở về trước có nút **Copy Android AAR Plugins** chép `ads_resource.aar` vào `Assets/Plugins/Android/`. File đó hỏng (đường dẫn trong file dùng dấu `\`) và làm build Android lỗi; từ 1.0.4 nút này bị bỏ, cửa sổ Setup hiện nút **Xoá ads_resource.aar khỏi project** nếu còn file cũ.
 
 ---
 
@@ -90,5 +108,5 @@ AdsService.ShowRewarded("free_coins", (rewardReceived) => {
 ---
 
 ## 👨‍💻 Tác Giả & Bản Quyền
-- **Tác giả**: **joukyuu**
+- **Tác giả**: **SE7EN**
 - **Repository**: [thoxuong92/com.se7en.applovin](https://github.com/thoxuong92/com.se7en.applovin.git)

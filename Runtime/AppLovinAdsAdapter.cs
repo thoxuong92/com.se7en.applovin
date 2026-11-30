@@ -59,6 +59,25 @@ namespace Unity.AppLovin
 
             DetectMaxSdk();
 
+            // Chỉ khởi tạo MAX và nhận callback doanh thu khi Info*.json bật "SE7ENManageMax": "true".
+            // Callback của MAX là sự kiện tĩnh dùng chung: đã gắn vào là nhận doanh thu của MỌI quảng cáo, kể cả quảng
+            // cáo do code riêng của game hiển thị — game tự quản lý MAX mà package cũng gắn thì doanh thu bị báo 2 lần.
+            if (!Config.ManageMax)
+            {
+                if (!string.IsNullOrEmpty(Config.SdkKey))
+                {
+                    AppLogger.LogWarning("[AppLovinAdsAdapter] Info*.json có SDK Key nhưng chưa bật \"" + AppLovinConfig.ManageMaxKey +
+                        "\": \"true\" → package KHÔNG khởi tạo MAX, không báo doanh thu (để code quảng cáo riêng của game làm). " +
+                        "Muốn package quản lý MAX: bật ô tương ứng trong Unity Core > AppLovin MAX > Integration & Mediation Setup.");
+                }
+                _hasMaxSdk = false; // mọi lệnh Show/Load chạy kiểu Mock, không đụng tới MaxSdk
+                _isInitialized = true;
+                _isInterstitialReady = true;
+                _isRewardedReady = true;
+                _isAppOpenReady = true;
+                return;
+            }
+
             if (string.IsNullOrEmpty(Config.SdkKey))
             {
                 AppLogger.LogWarning("[AppLovinAdsAdapter] Không tìm thấy SDK Key trong cấu hình Info.json. Chạy ở chế độ Mock.");

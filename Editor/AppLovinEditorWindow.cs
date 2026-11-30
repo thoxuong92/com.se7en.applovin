@@ -1,6 +1,8 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -8,48 +10,70 @@ namespace Unity.AppLovin.Editor
 {
     /// <summary>
     /// Cửa sổ cấu hình AppLovin MAX Mediation trong Unity Editor:
-    /// - Quản lý cài đặt Scoped Registries
-    /// - Sao chép tài nguyên AAR native cho Android
-    /// - Soạn thảo và xuất file cấu hình Ad Units (Assets/Resources/Info.json)
+    /// - Thêm scoped registry của AppLovin vào Packages/manifest.json
+    /// - Soạn SDK Key / Ad Unit ID và ghi vào Assets/Resources/Info*.json. Chỉ sửa các khoá của AppLovin,
+    ///   giữ nguyên mọi khoá khác trong file (AdjustToken, AppsFlyer...).
+    /// - Bật / tắt việc package SE7EN tự khởi tạo MAX và báo doanh thu ("SE7ENManageMax").
     /// </summary>
     public class AppLovinEditorWindow : EditorWindow
     {
+        private static readonly string[] ConfigFiles =
+        {
+            "Assets/Resources/Info_Android.json",
+            "Assets/Resources/Info.json",
+            "Assets/Resources/Info_iOS.json",
+        };
+
+        // File AAR lỗi mà bản 1.0.3 trở về trước chép vào project (nút "Copy Android AAR Plugins", đã bỏ).
+        private const string LegacyAarPath = "Assets/Plugins/Android/ads_resource.aar";
+
         private string _sdkKey = "";
         private string _appOpenId = "";
         private string _bannerId = "";
         private string _interstitialId = "";
         private string _rewardedId = "";
         private BannerPosition _bannerPos = BannerPosition.BottomCenter;
-        private string _targetExportPath = "Assets/Resources/Info.json";
+        private bool _manageMax;
+        private string _targetExportPath = ConfigFiles[0];
         private Vector2 _scrollPos;
 
         [MenuItem("Unity Core/AppLovin MAX/Integration & Mediation Setup", false, 14)]
         public static void ShowWindow()
         {
             var window = GetWindow<AppLovinEditorWindow>("AppLovin MAX Setup");
-            window.minSize = new Vector2(520, 560);
+            window.minSize = new Vector2(520, 600);
             window.Show();
         }
 
         private void OnEnable()
         {
+            // Mở đúng file mà game đang dùng: Info_Android.json → Info.json → Info_iOS.json.
+            foreach (var f in ConfigFiles)
+            {
+                if (File.Exists(FullPath(f))) { _targetExportPath = f; break; }
+            }
             LoadCurrentSettings();
         }
 
+        private static string FullPath(string assetPath) => Path.GetFullPath(Path.Combine(Application.dataPath, "..", assetPath));
+
         private void LoadCurrentSettings()
         {
+            _sdkKey = _appOpenId = _bannerId = _interstitialId = _rewardedId = "";
+            _bannerPos = BannerPosition.BottomCenter;
+            _manageMax = false;
             try
             {
-                string fullPath = Path.Combine(Application.dataPath, "..", _targetExportPath);
-                if (File.Exists(fullPath))
-                {
-                    string json = File.ReadAllText(fullPath);
-                    _sdkKey = ExtractValue(json, "SDKMax", "SdkKey");
-                    _appOpenId = ExtractValue(json, "AppOpen", "AppOpenId");
-                    _bannerId = ExtractValue(json, "Banner", "BannerId");
-                    _interstitialId = ExtractValue(json, "Interstitial", "InterstitialId");
-                    _rewardedId = ExtractValue(json, "Rewarded", "RewardedId");
-                }
+                string fullPath = FullPath(_targetExportPath);
+                if (!File.Exists(fullPath)) return;
+                string json = File.ReadAllText(fullPath);
+                _sdkKey = ExtractValue(json, "SDKMax", "SdkKey");
+                _appOpenId = ExtractValue(json, "AppOpen", "AppOpenId");
+                _bannerId = ExtractValue(json, "Banner", "BannerId");
+                _interstitialId = ExtractValue(json, "Interstitial", "InterstitialId");
+                _rewardedId = ExtractValue(json, "Rewarded", "RewardedId");
+                if (Enum.TryParse(ExtractValue(json, "BannerPosition"), true, out BannerPosition pos)) _bannerPos = pos;
+                _manageMax = string.Equals(ExtractValue(json, AppLovinConfig.ManageMaxKey), "true", StringComparison.OrdinalIgnoreCase);
             }
             catch (Exception ex)
             {
@@ -61,34 +85,59 @@ namespace Unity.AppLovin.Editor
         {
             EditorGUILayout.Space(10);
             GUILayout.Label("Unity AppLovin MAX Mediation Setup", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("Quản lý cấu hình Ad Unit IDs, cài đặt Scoped Registry UPM và Plugin Native cho dự án.", MessageType.Info);
+            EditorGUILayout.HelpBox("Cấu hình SDK Key / Ad Unit ID cho AppLovin MAX và chọn ai khởi tạo MAX: package SE7EN hay code quảng cáo riêng của game.", MessageType.Info);
 
             _scrollPos = EditorGUILayout.BeginScrollView(_scrollPos);
 
-            // 1. Cấu hình Scoped Registries & Native Plugins
+            // 1. Scoped registry
             EditorGUILayout.Space(6);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            GUILayout.Label("1. Cài Đặt SDK & Native Dependencies", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("Cấu hình registry UPM để Unity tự động tải gói AppLovin MAX Mediation và External Dependency Manager.", MessageType.None);
-
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Thêm Scoped Registries", GUILayout.Height(30)))
+            GUILayout.Label("1. Cài Đặt SDK", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox("Thêm registry của AppLovin vào Packages/manifest.json. Cách dễ hơn: Unity Core > Package Manager Hub > tab Plugins > AppLovin MAX SDK > Install.", MessageType.None);
+            if (GUILayout.Button("Thêm Scoped Registries", GUILayout.Height(28)))
             {
                 AppLovinUpmManifest.EnsureAppLovinScopedRegistries();
                 EditorUtility.DisplayDialog("Thành công", "Đã thêm AppLovin & OpenUPM Scoped Registries vào Packages/manifest.json!", "OK");
             }
-
-            if (GUILayout.Button("Copy Android AAR Plugins", GUILayout.Height(30)))
+            if (File.Exists(FullPath(LegacyAarPath)))
             {
-                CopyAndroidAar();
+                EditorGUILayout.HelpBox($"Project còn {LegacyAarPath} do bản cũ của package chép vào. File này hỏng (đường dẫn bên trong dùng dấu \\) và làm build Android lỗi; AppLovin MAX không cần nó.", MessageType.Error);
+                if (GUILayout.Button("Xoá ads_resource.aar khỏi project", GUILayout.Height(26))) DeleteLegacyAar();
             }
-            EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
 
-            // 2. Cấu hình Ad Unit IDs
+            // 2. Ai khởi tạo MAX
             EditorGUILayout.Space(8);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            GUILayout.Label("2. Cấu Hình Ad Unit IDs & SDK Key", EditorStyles.boldLabel);
+            GUILayout.Label("2. Ai Khởi Tạo AppLovin MAX", EditorStyles.boldLabel);
+            _manageMax = EditorGUILayout.ToggleLeft("Package SE7EN khởi tạo MAX, tải / hiển thị quảng cáo và báo doanh thu", _manageMax);
+            EditorGUILayout.HelpBox(_manageMax
+                ? "Bật: package gọi MaxSdk.InitializeSdk và báo doanh thu mỗi lượt hiển thị lên Firebase / Adjust / AppsFlyer. Game KHÔNG được tự khởi tạo MAX hay tự báo doanh thu nữa, nếu không doanh thu bị đếm hai lần."
+                : "Tắt (mặc định): package không khởi tạo MAX, không nhận callback doanh thu; AdsService chạy chế độ giả lập. Chọn khi game đã có code quảng cáo riêng.",
+                _manageMax ? MessageType.Warning : MessageType.None);
+            EditorGUILayout.EndVertical();
+
+            // 3. Ad Unit IDs
+            EditorGUILayout.Space(8);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            GUILayout.Label("3. SDK Key & Ad Unit IDs", EditorStyles.boldLabel);
+
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.Label("File cấu hình:", GUILayout.Width(90));
+            foreach (var f in ConfigFiles)
+            {
+                bool on = _targetExportPath == f;
+                if (GUILayout.Toggle(on, Path.GetFileName(f), EditorStyles.miniButton) && !on)
+                {
+                    _targetExportPath = f;
+                    LoadCurrentSettings();
+                    GUI.FocusControl(null);
+                }
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.LabelField(File.Exists(FullPath(_targetExportPath))
+                ? $"Đang sửa {_targetExportPath} (chỉ đổi các khoá của AppLovin, giữ nguyên các khoá khác)."
+                : $"{_targetExportPath} chưa có, sẽ được tạo khi lưu.", EditorStyles.wordWrappedMiniLabel);
 
             _sdkKey = EditorGUILayout.TextField("AppLovin SDK Key:", _sdkKey);
             _appOpenId = EditorGUILayout.TextField("App Open Ad Unit ID:", _appOpenId);
@@ -97,17 +146,8 @@ namespace Unity.AppLovin.Editor
             _rewardedId = EditorGUILayout.TextField("Rewarded Ad Unit ID:", _rewardedId);
             _bannerPos = (BannerPosition)EditorGUILayout.EnumPopup("Vị trí Banner mặc định:", _bannerPos);
 
-            EditorGUILayout.Space(4);
-            _targetExportPath = EditorGUILayout.TextField("Export File:", _targetExportPath);
-
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Info.json (Mặc định)")) _targetExportPath = "Assets/Resources/Info.json";
-            if (GUILayout.Button("Info_Android.json")) _targetExportPath = "Assets/Resources/Info_Android.json";
-            if (GUILayout.Button("Info_iOS.json")) _targetExportPath = "Assets/Resources/Info_iOS.json";
-            EditorGUILayout.EndHorizontal();
-
             EditorGUILayout.Space(6);
-            if (GUILayout.Button("💾 Lưu Cấu Hình Vào Resources", GUILayout.Height(38)))
+            if (GUILayout.Button("💾 Lưu Cấu Hình Vào Resources", GUILayout.Height(36)))
             {
                 SaveConfigToResources();
             }
@@ -116,59 +156,35 @@ namespace Unity.AppLovin.Editor
             EditorGUILayout.EndScrollView();
         }
 
-        private void CopyAndroidAar()
+        private void DeleteLegacyAar()
         {
-            try
-            {
-                string targetDir = Path.Combine(Application.dataPath, "Plugins", "Android");
-                if (!Directory.Exists(targetDir))
-                {
-                    Directory.CreateDirectory(targetDir);
-                }
-
-                string srcFile = Path.GetFullPath("Packages/com.se7en.applovin/LibAar~/ads_resource.aar"); 
-                string dstFile = Path.Combine(targetDir, "ads_resource.aar");
-
-                if (File.Exists(srcFile))
-                {
-                    File.Copy(srcFile, dstFile, true);
-                    AssetDatabase.Refresh();
-                    EditorUtility.DisplayDialog("Thành công", "Đã sao chép ads_resource.aar vào Assets/Plugins/Android/!", "OK");
-                }
-                else
-                {
-                    EditorUtility.DisplayDialog("Thông báo", "Không tìm thấy file nguồn ads_resource.aar trong package.", "OK");
-                }
-            }
-            catch (Exception ex)
-            {
-                EditorUtility.DisplayDialog("Lỗi", $"Lỗi sao chép AAR: {ex.Message}", "OK");
-            }
+            if (!EditorUtility.DisplayDialog("Xoá ads_resource.aar?", $"Xoá {LegacyAarPath} khỏi project. AppLovin MAX không dùng file này.", "Xoá", "Huỷ")) return;
+            if (AssetDatabase.DeleteAsset(LegacyAarPath)) Debug.Log($"[AppLovinEditor] Đã xoá {LegacyAarPath}");
+            else EditorUtility.DisplayDialog("Lỗi", $"Không xoá được {LegacyAarPath}. Xoá tay trong cửa sổ Project.", "OK");
         }
 
         private void SaveConfigToResources()
         {
             try
             {
-                string fullPath = Path.Combine(Application.dataPath, "..", _targetExportPath);
+                string fullPath = FullPath(_targetExportPath);
                 string dir = Path.GetDirectoryName(fullPath);
-                if (!Directory.Exists(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
-                var sb = new StringBuilder("{\n");
-                sb.AppendLine($"  \"SDKMax\": \"{_sdkKey}\",");
-                sb.AppendLine($"  \"AppOpen\": \"{_appOpenId}\",");
-                sb.AppendLine($"  \"Banner\": \"{_bannerId}\",");
-                sb.AppendLine($"  \"Interstitial\": \"{_interstitialId}\",");
-                sb.AppendLine($"  \"Rewarded\": \"{_rewardedId}\",");
-                sb.AppendLine($"  \"BannerPosition\": \"{_bannerPos}\"");
-                sb.AppendLine("}");
+                // Ghi đè từng khoá trong file đang có, KHÔNG viết lại cả file: Info*.json còn chứa khoá của
+                // các SDK khác (AdjustToken, AppsFlyer...).
+                string json = File.Exists(fullPath) ? File.ReadAllText(fullPath) : "{\n}\n";
+                json = SetValue(json, "SDKMax", _sdkKey, "SdkKey");
+                json = SetValue(json, "AppOpen", _appOpenId, "AppOpenId");
+                json = SetValue(json, "Banner", _bannerId, "BannerId");
+                json = SetValue(json, "Interstitial", _interstitialId, "InterstitialId");
+                json = SetValue(json, "Rewarded", _rewardedId, "RewardedId");
+                json = SetValue(json, "BannerPosition", _bannerPos.ToString());
+                json = SetValue(json, AppLovinConfig.ManageMaxKey, _manageMax ? "true" : "false");
 
-                File.WriteAllText(fullPath, sb.ToString());
+                File.WriteAllText(fullPath, json, new UTF8Encoding(false));
                 AssetDatabase.Refresh();
-                EditorUtility.DisplayDialog("Thành công", $"Đã lưu cấu hình vào: {_targetExportPath}", "OK");
+                EditorUtility.DisplayDialog("Thành công", $"Đã lưu cấu hình AppLovin vào {_targetExportPath} (các khoá khác giữ nguyên).", "OK");
             }
             catch (Exception ex)
             {
@@ -176,29 +192,34 @@ namespace Unity.AppLovin.Editor
             }
         }
 
-        private string ExtractValue(string json, params string[] keys)
+        /// <summary>
+        /// Đặt "key": "value" trong một file JSON phẳng. Có khoá (hoặc một tên cũ trong aliases, không phân biệt hoa
+        /// thường) thì thay giá trị tại chỗ; chưa có thì thêm vào trước dấu } cuối cùng. Phần còn lại giữ nguyên.
+        /// </summary>
+        internal static string SetValue(string json, string key, string value, params string[] aliases)
+        {
+            string escaped = (value ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
+            foreach (var k in new[] { key }.Concat(aliases))
+            {
+                var re = new Regex("(\"" + Regex.Escape(k) + "\"\\s*:\\s*)(\"(?:[^\"\\\\]|\\\\.)*\"|true|false|null|-?[0-9][0-9.eE+-]*)", RegexOptions.IgnoreCase);
+                if (re.IsMatch(json)) return re.Replace(json, m => m.Groups[1].Value + "\"" + escaped + "\"", 1);
+            }
+
+            int end = json.LastIndexOf('}');
+            if (end < 0) json = "{\n}\n";
+            end = json.LastIndexOf('}');
+            string before = json.Substring(0, end).TrimEnd();
+            bool hasMembers = before.Length > 0 && before[before.Length - 1] != '{';
+            return before + (hasMembers ? "," : "") + "\n  \"" + key + "\": \"" + escaped + "\"\n" + json.Substring(end);
+        }
+
+        private static string ExtractValue(string json, params string[] keys)
         {
             if (string.IsNullOrEmpty(json)) return "";
             foreach (var key in keys)
             {
-                string searchKey = $"\"{key}\"";
-                int idx = json.IndexOf(searchKey, StringComparison.OrdinalIgnoreCase);
-                if (idx >= 0)
-                {
-                    int colon = json.IndexOf(':', idx + searchKey.Length);
-                    if (colon >= 0)
-                    {
-                        int q1 = json.IndexOf('"', colon + 1);
-                        if (q1 >= 0)
-                        {
-                            int q2 = json.IndexOf('"', q1 + 1);
-                            if (q2 > q1)
-                            {
-                                return json.Substring(q1 + 1, q2 - q1 - 1);
-                            }
-                        }
-                    }
-                }
+                var m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*(?:\"((?:[^\"\\\\]|\\\\.)*)\"|(true|false|-?[0-9][0-9.eE+-]*))", RegexOptions.IgnoreCase);
+                if (m.Success) return m.Groups[1].Success ? Regex.Unescape(m.Groups[1].Value) : m.Groups[2].Value;
             }
             return "";
         }
