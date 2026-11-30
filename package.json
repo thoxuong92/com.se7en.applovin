@@ -21,7 +21,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/thoxuong92/com.unity.applovin.git"
+    "url": "https://github.com/thoxuong92/com.se7en.applovin.git"
   },
   "dependencies": {
     "com.se7en.core": "1.0.0"
