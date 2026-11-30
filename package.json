@@ -1,6 +1,6 @@
 {
   "name": "com.se7en.applovin",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "displayName": "Unity AppLovin MAX Service",
   "description": "AppLovin MAX Mediation Ads Service Adapter with Mediation Network Setup and Auto-Integration for Unity Core Framework.",
   "unity": "2021.3",
@@ -16,7 +16,7 @@
     "app-open"
   ],
   "author": {
-    "name": "joukyuu",
+    "name": "SE7EN",
     "url": "https://github.com/thoxuong92"
   },
   "repository": {

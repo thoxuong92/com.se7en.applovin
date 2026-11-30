@@ -2,6 +2,10 @@
 
 All notable changes to this package will be documented in this file.
 
+## [1.0.3] - 2026-11-30
+### Changed
+- `author.name` is now `SE7EN` (was `joukyuu`), so Unity Package Manager lists the package under "Packages - SE7EN".
+
 ## [1.0.2] - 2026-11-30
 ### Fixed
 - Removed `LibAar~.meta` and `Samples~.meta`: Unity ignores folders ending in `~`, so their `.meta` caused "A meta data file (.meta) exists but its folder ... can't be found" warnings on install.
