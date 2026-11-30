@@ -29,16 +29,29 @@ Package module tích hợp giải pháp trung gian quảng cáo (**Mediation Ads
 
 ## 📦 Cài Đặt Vào Dự Án
 
-### Cách 1: Cài đặt qua Git URL trong Unity Package Manager
-1. Mở Unity Editor: **Window** > **Package Manager**.
-2. Nhấn vào dấu **`+`** > chọn **Add package from git URL...**
-3. Nhập:
-   ```text
-   https://github.com/thoxuong92/com.se7en.applovin.git
-   ```
+Package được phát hành lên registry UPM riêng của SE7EN: `https://upm.se7engames.com` (cần đăng nhập). Cách đăng nhập registry (`npm login` + `.upmconfig.toml`) xem ở README của [com.se7en.core](https://github.com/thoxuong92/com.se7en.core).
+
+### Cách 1: Qua Package Manager Hub (Khuyên Dùng)
+Cài `com.se7en.core` trước, mở **`Unity Core > Package Manager Hub`** rồi bấm **Install** ở module này. Hub tự thêm scoped registry và cài bản mới nhất.
 
 ### Cách 2: Qua file `Packages/manifest.json`
-Thêm dependency trỏ tới kho lưu trữ GitHub:
+```json
+{
+  "scopedRegistries": [
+    {
+      "name": "SE7EN",
+      "url": "https://upm.se7engames.com",
+      "scopes": ["com.se7en"]
+    }
+  ],
+  "dependencies": {
+    "com.se7en.core": "1.0.4",
+    "com.se7en.applovin": "1.0.2"
+  }
+}
+```
+
+### Cách 3: Qua Git URL (dự phòng, không cần đăng nhập registry)
 ```json
 {
   "dependencies": {
@@ -47,6 +60,9 @@ Thêm dependency trỏ tới kho lưu trữ GitHub:
   }
 }
 ```
+
+### Phát hành phiên bản mới
+Tăng `version` trong `package.json`, ghi `CHANGELOG.md`, rồi push lên `main`. Workflow `Publish UPM` tự publish lên registry (cần secret `UPM_TOKEN`). Quy tắc `.meta`, thư mục `~` và xử lý sự cố: xem mục **Phát Hành Phiên Bản Mới** trong README của [com.se7en.core](https://github.com/thoxuong92/com.se7en.core).
 
 ---
 
