@@ -1,6 +1,13 @@
 # Publish package lên registry UPM của SE7EN (https://upm.se7engames.com)
 # khi version trong package.json đổi trên nhánh main. Version đã có thì bỏ qua.
-# Cần secret UPM_TOKEN: token npm của registry (trong ~/.npmrc sau khi npm login).
+#
+# Secret của repo:
+#   UPM_TOKEN                        token npm của registry (tài khoản admin, trong ~/.npmrc sau khi npm login)
+#   UNITY_ORG_ID                     Organization ID của tổ chức Unity Cloud (Se7en Game Studio)
+#   UPM_SERVICE_ACCOUNT_KEY_ID       key của service account Unity Cloud có vai trò "Package Manager Package Signer"
+#   UPM_SERVICE_ACCOUNT_KEY_SECRET
+# Có đủ ba secret Unity thì ký package bằng UPM CLI (`upm pack`) rồi publish file .tgz đã ký: Unity 6.3+ hiện package
+# là đã ký thay vì "Signature: Missing". Thiếu secret nào thì publish bản chưa ký như trước.
 name: Publish UPM
 on:
   push:
@@ -10,20 +17,58 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.UPM_TOKEN }}
+      UNITY_ORG_ID: ${{ secrets.UNITY_ORG_ID }}
+      UPM_SERVICE_ACCOUNT_KEY_ID: ${{ secrets.UPM_SERVICE_ACCOUNT_KEY_ID }}
+      UPM_SERVICE_ACCOUNT_KEY_SECRET: ${{ secrets.UPM_SERVICE_ACCOUNT_KEY_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           registry-url: https://upm.se7engames.com
-      - name: Publish nếu version chưa có
+
+      - name: Version đã có trên registry chưa
+        id: check
         run: |
           N=$(node -p "require('./package.json').name")
           V=$(node -p "require('./package.json').version")
           if npm view "$N@$V" version >/dev/null 2>&1; then
             echo "$N@$V đã có trên registry, bỏ qua"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ký package (UPM CLI)
+        id: sign
+        if: steps.check.outputs.skip == 'false' && env.UNITY_ORG_ID != '' && env.UPM_SERVICE_ACCOUNT_KEY_ID != '' && env.UPM_SERVICE_ACCOUNT_KEY_SECRET != ''
+        run: |
+          curl -fsSL https://cdn.packages.unity.com/upm-cli/install.sh | bash
+          UPM=$(command -v upm || find "$HOME" -maxdepth 5 -type f -name upm -perm -u+x 2>/dev/null | head -1)
+          if [ -z "$UPM" ]; then echo "::error::Không tìm thấy lệnh upm sau khi cài UPM CLI"; exit 1; fi
+          "$UPM" --version
+          OUT="$RUNNER_TEMP/signed"
+          "$UPM" pack . --organization-id "$UNITY_ORG_ID" --destination "$OUT"
+          T=$(ls -1 "$OUT"/*.tgz | head -1)
+          if [ -z "$T" ]; then echo "::error::upm pack không tạo file .tgz"; exit 1; fi
+          echo "Nội dung $T:"
+          tar tzf "$T"
+          if tar tzf "$T" | grep -qi 'attestation'; then
+            echo "Có file chữ ký trong gói."
+          else
+            echo "::warning::Không thấy file chữ ký (attestation) trong $T"
+          fi
+          echo "tarball=$T" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          if [ -n "${{ steps.sign.outputs.tarball }}" ]; then
+            echo "Publish bản đã ký: ${{ steps.sign.outputs.tarball }}"
+            npm publish "${{ steps.sign.outputs.tarball }}"
+          else
+            echo "::notice::Chưa có đủ secret ký (UNITY_ORG_ID, UPM_SERVICE_ACCOUNT_KEY_ID, UPM_SERVICE_ACCOUNT_KEY_SECRET): publish bản chưa ký"
             npm publish
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.UPM_TOKEN }}
