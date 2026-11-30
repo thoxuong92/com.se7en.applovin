@@ -2,6 +2,10 @@
 
 All notable changes to this package will be documented in this file.
 
+## [1.0.5] - 2026-11-30
+### Fixed
+- `Info*.json` keys are now read and written only at the top level of the file and with exact case (new `AppLovinInfoJson`, used by both the runtime and the Setup window). Games often keep their own nested data in the same file, for example `"data": { "max": { "sdkKey": …, "banner": … } }`. Earlier versions searched the whole file ignoring case: the `SdkKey` alias picked up the game's nested `sdkKey` (so the package started MAX even though the file had no `SDKMax`), and 1.0.4's **Lưu Cấu Hình Vào Resources** could overwrite the game's nested `sdkKey` / `banner`. Use 1.0.5 instead of 1.0.4.
+
 ## [1.0.4] - 2026-11-30
 ### Fixed
 - Ad revenue was reported twice in games that run their own AppLovin MAX code. The package read `SDKMax` from `Info*.json` and initialized MAX a second time; MAX revenue callbacks are global static events, so the package also reported revenue for the game's own ads. The package now initializes MAX and binds revenue callbacks only when `Info*.json` has `"SE7ENManageMax": "true"` (new checkbox in the Setup window). Default is off: `AdsService` runs in mock mode and logs why.
@@ -10,7 +14,7 @@ All notable changes to this package will be documented in this file.
 
 ### Changed
 - The Setup window opens the config file the game already uses (`Info_Android.json`, then `Info.json`, then `Info_iOS.json`) and reloads the values when switching file, instead of always starting on `Info.json`.
-- Config values are read with a regex parser that also accepts unquoted `true` / `false` / numbers.
+- Config values also accept unquoted `true` / `false` / numbers.
 
 ## [1.0.3] - 2026-11-30
 ### Changed

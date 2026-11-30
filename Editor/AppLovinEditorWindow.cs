@@ -1,8 +1,6 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -192,36 +190,11 @@ namespace Unity.AppLovin.Editor
             }
         }
 
-        /// <summary>
-        /// Đặt "key": "value" trong một file JSON phẳng. Có khoá (hoặc một tên cũ trong aliases, không phân biệt hoa
-        /// thường) thì thay giá trị tại chỗ; chưa có thì thêm vào trước dấu } cuối cùng. Phần còn lại giữ nguyên.
-        /// </summary>
-        internal static string SetValue(string json, string key, string value, params string[] aliases)
-        {
-            string escaped = (value ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
-            foreach (var k in new[] { key }.Concat(aliases))
-            {
-                var re = new Regex("(\"" + Regex.Escape(k) + "\"\\s*:\\s*)(\"(?:[^\"\\\\]|\\\\.)*\"|true|false|null|-?[0-9][0-9.eE+-]*)", RegexOptions.IgnoreCase);
-                if (re.IsMatch(json)) return re.Replace(json, m => m.Groups[1].Value + "\"" + escaped + "\"", 1);
-            }
+        // Chỉ khoá cấp ngoài cùng, đúng hoa thường (AppLovinInfoJson): dữ liệu riêng của game lồng bên trong file,
+        // vd. "data": { "max": { "sdkKey", "banner" } }, không bị đọc nhầm hay ghi đè.
+        private static string SetValue(string json, string key, string value, params string[] aliases) =>
+            AppLovinInfoJson.Set(json, key, value, aliases);
 
-            int end = json.LastIndexOf('}');
-            if (end < 0) json = "{\n}\n";
-            end = json.LastIndexOf('}');
-            string before = json.Substring(0, end).TrimEnd();
-            bool hasMembers = before.Length > 0 && before[before.Length - 1] != '{';
-            return before + (hasMembers ? "," : "") + "\n  \"" + key + "\": \"" + escaped + "\"\n" + json.Substring(end);
-        }
-
-        private static string ExtractValue(string json, params string[] keys)
-        {
-            if (string.IsNullOrEmpty(json)) return "";
-            foreach (var key in keys)
-            {
-                var m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*(?:\"((?:[^\"\\\\]|\\\\.)*)\"|(true|false|-?[0-9][0-9.eE+-]*))", RegexOptions.IgnoreCase);
-                if (m.Success) return m.Groups[1].Success ? Regex.Unescape(m.Groups[1].Value) : m.Groups[2].Value;
-            }
-            return "";
-        }
+        private static string ExtractValue(string json, params string[] keys) => AppLovinInfoJson.Get(json, keys);
     }
 }

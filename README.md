@@ -21,7 +21,7 @@ Package module tích hợp giải pháp trung gian quảng cáo (**Mediation Ads
 3. **Unity Editor Setup Tool & Scoped Registries**:
    - Menu: **`Unity Core > AppLovin MAX > Integration & Mediation Setup`**.
    - Tự động cấu hình Scoped Registries cho AppLovin và OpenUPM trong `Packages/manifest.json`.
-   - Ghi SDK Key / Ad Unit ID vào `Assets/Resources/Info_Android.json` (hoặc `Info.json`, `Info_iOS.json`). Chỉ sửa các khoá của AppLovin (`SDKMax`, `AppOpen`, `Banner`, `Interstitial`, `Rewarded`, `BannerPosition`, `SE7ENManageMax`), giữ nguyên mọi khoá khác như `AdjustToken`.
+   - Ghi SDK Key / Ad Unit ID vào `Assets/Resources/Info_Android.json` (hoặc `Info.json`, `Info_iOS.json`). Chỉ sửa các khoá cấp ngoài cùng của AppLovin (`SDKMax`, `AppOpen`, `Banner`, `Interstitial`, `Rewarded`, `BannerPosition`, `SE7ENManageMax`), giữ nguyên mọi khoá khác như `AdjustToken` và mọi dữ liệu lồng bên trong (vd. `data.max.sdkKey` của game). Tên khoá phân biệt hoa thường.
 
 4. **IL2CPP Stripping Safe**:
    - Kèm file `link.xml` bảo vệ các symbol của MAX SDK khi build release với Managed Stripping Level = High.

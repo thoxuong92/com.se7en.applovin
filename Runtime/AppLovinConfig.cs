@@ -53,16 +53,18 @@ namespace Unity.AppLovin
 
                 if (data != null && !string.IsNullOrEmpty(data.text))
                 {
+                    // Chỉ đọc khoá cấp ngoài cùng, đúng hoa thường: không lấy nhầm dữ liệu riêng của game lồng bên trong
+                    // (vd. "data": { "max": { "sdkKey": ... } }).
                     string text = data.text;
-                    config.SdkKey = ExtractJsonValue(text, "SDKMax", "SdkKey");
-                    config.AppOpenId = ExtractJsonValue(text, "AppOpen", "AppOpenId");
-                    config.BannerId = ExtractJsonValue(text, "Banner", "BannerId");
-                    config.InterstitialId = ExtractJsonValue(text, "Interstitial", "InterstitialId");
-                    config.RewardedId = ExtractJsonValue(text, "Rewarded", "RewardedId");
+                    config.SdkKey = AppLovinInfoJson.Get(text, "SDKMax", "SdkKey");
+                    config.AppOpenId = AppLovinInfoJson.Get(text, "AppOpen", "AppOpenId");
+                    config.BannerId = AppLovinInfoJson.Get(text, "Banner", "BannerId");
+                    config.InterstitialId = AppLovinInfoJson.Get(text, "Interstitial", "InterstitialId");
+                    config.RewardedId = AppLovinInfoJson.Get(text, "Rewarded", "RewardedId");
 
-                    config.ManageMax = string.Equals(ExtractJsonValue(text, ManageMaxKey), "true", StringComparison.OrdinalIgnoreCase);
+                    config.ManageMax = string.Equals(AppLovinInfoJson.Get(text, ManageMaxKey), "true", StringComparison.OrdinalIgnoreCase);
 
-                    string posStr = ExtractJsonValue(text, "BannerPosition");
+                    string posStr = AppLovinInfoJson.Get(text, "BannerPosition");
                     if (!string.IsNullOrEmpty(posStr) && Enum.TryParse<BannerPosition>(posStr, true, out var pos))
                     {
                         config.BannerPosition = pos;
@@ -74,20 +76,6 @@ namespace Unity.AppLovin
                 AppLogger.LogError($"[AppLovinConfig] Lỗi nạp cấu hình từ Resources: {ex.Message}");
             }
             return config;
-        }
-
-        private static string ExtractJsonValue(string json, params string[] keys)
-        {
-            if (string.IsNullOrEmpty(json)) return "";
-            foreach (var key in keys)
-            {
-                // "key": "chuỗi" hoặc "key": true / false / số — không phân biệt hoa thường tên khoá.
-                var m = System.Text.RegularExpressions.Regex.Match(json,
-                    "\"" + System.Text.RegularExpressions.Regex.Escape(key) + "\"\\s*:\\s*(?:\"((?:[^\"\\\\]|\\\\.)*)\"|(true|false|-?[0-9][0-9.eE+-]*))",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (m.Success) return m.Groups[1].Success ? System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value) : m.Groups[2].Value;
-            }
-            return "";
         }
     }
 }
