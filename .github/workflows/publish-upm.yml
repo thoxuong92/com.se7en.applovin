@@ -1,0 +1,29 @@
+# Publish package lên registry UPM của SE7EN (https://upm.se7engames.com)
+# khi version trong package.json đổi trên nhánh main. Version đã có thì bỏ qua.
+# Cần secret UPM_TOKEN: token npm của registry (trong ~/.npmrc sau khi npm login).
+name: Publish UPM
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://upm.se7engames.com
+      - name: Publish nếu version chưa có
+        run: |
+          N=$(node -p "require('./package.json').name")
+          V=$(node -p "require('./package.json').version")
+          if npm view "$N@$V" version >/dev/null 2>&1; then
+            echo "$N@$V đã có trên registry, bỏ qua"
+          else
+            npm publish
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.UPM_TOKEN }}

@@ -42,8 +42,8 @@ Thêm dependency trỏ tới kho lưu trữ GitHub:
 ```json
 {
   "dependencies": {
-    "com.unity.core": "https://github.com/thoxuong92/com.unity.core.git",
-    "com.unity.applovin": "https://github.com/thoxuong92/com.unity.applovin.git"
+    "com.se7en.core": "https://github.com/thoxuong92/com.unity.core.git",
+    "com.se7en.applovin": "https://github.com/thoxuong92/com.unity.applovin.git"
   }
 }
 ```
