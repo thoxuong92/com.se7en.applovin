@@ -2,6 +2,24 @@
 
 All notable changes to this package will be documented in this file.
 
+## [1.0.6] - 2026-12-01
+### Fixed
+- With `"SE7ENManageMax": "true"` and the AppLovin MAX SDK installed, the package never initialized MAX and never loaded or showed an ad. The adapter looked up every `MaxSdk` method by reflection, but those methods are static members of `MaxSdk`'s base class (`MaxSdkAndroid` / `MaxSdkiOS` / `MaxSdkUnityEditor`), which `Type.GetMethod` does not return, and several signatures did not match (`InitializeSdk`, `CreateBanner`, `ShowInterstitial`…). Every lookup returned `null`, so each call was skipped without an error and `AdsService.CanShow*` stayed `false`. The adapter now calls the MAX API directly, compiled under `APPLOVIN_MAX_ENABLED`; `Unity.AppLovin.asmdef` references `MaxSdk.Scripts`. Tested with `com.applovin.mediation.ads` 8.7.1.
+- In a player build the whole `Unity.AppLovin` assembly was removed by managed code stripping, so on a device the adapter never registered and `AdsService` stayed on its mock provider. Nothing references the assembly (the adapter registers itself with `[RuntimeInitializeOnLoadMethod]`), and Unity does not read the `link.xml` shipped inside a package. The assembly is now marked `[assembly: AlwaysLinkAssembly]`.
+- `Initialize()` ran twice (`AdsService.Register` calls it, then `ServiceRegistry.Register` calls it again), so each MAX callback was bound twice. It now runs once, and `Shutdown()` removes the callbacks.
+- The banner was never created, and `BannerPosition` was converted to MAX's enum by number although the two enums have a different order (`BottomCenter` became `CenterRight`). It is now converted by name.
+- A rewarded ad's reward event has a struct parameter (`MaxSdkBase.Reward`); it was bound through reflection to a handler taking `object`. It is now bound with its real type.
+- When an interstitial, rewarded or app open ad failed to display, the game's callback was never called. It is now called (`false` for rewarded) and the ad is loaded again.
+- `ShowRewarded` on the adapter no longer grants the reward when the MAX SDK is running but no rewarded ad is loaded.
+- Each impression was reported both through `TrackingService.TrackRevenue` and as an `ad_impression` event through `AnalyticsService`. With `com.se7en.firebase` installed, Firebase received two `ad_impression` events per impression, and Adjust received an event whose token is the text "ad_impression". Revenue now goes through `TrackingService` only.
+- Ad revenue carried `CountryCode` "US" for every impression; it now uses the country MAX reports (still "US" when MAX reports none).
+
+### Changed
+- The interstitial, rewarded and app open placement is passed to MAX, so `AdRevenueInfo.Placement` is filled.
+- **Lưu Cấu Hình Vào Resources** also writes the SDK Key to AppLovin Integration Manager (`AppLovinSettings`) when the MAX SDK is installed. AppLovin deprecated `MaxSdk.SetSdkKey`; the adapter still calls it while it exists.
+- The log shows the SDK Key masked.
+- A project that installs MAX from a `.unitypackage` instead of UPM must add `APPLOVIN_MAX_ENABLED` to Scripting Define Symbols; without it the adapter runs in mock mode and logs why.
+
 ## [1.0.5] - 2026-11-30
 ### Fixed
 - `Info*.json` keys are now read and written only at the top level of the file and with exact case (new `AppLovinInfoJson`, used by both the runtime and the Setup window). Games often keep their own nested data in the same file, for example `"data": { "max": { "sdkKey": …, "banner": … } }`. Earlier versions searched the whole file ignoring case: the `SdkKey` alias picked up the game's nested `sdkKey` (so the package started MAX even though the file had no `SDKMax`), and 1.0.4's **Lưu Cấu Hình Vào Resources** could overwrite the game's nested `sdkKey` / `banner`. Use 1.0.5 instead of 1.0.4.

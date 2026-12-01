@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -181,12 +182,42 @@ namespace Unity.AppLovin.Editor
                 json = SetValue(json, AppLovinConfig.ManageMaxKey, _manageMax ? "true" : "false");
 
                 File.WriteAllText(fullPath, json, new UTF8Encoding(false));
+                bool syncedToMax = SyncSdkKeyToIntegrationManager(_sdkKey);
                 AssetDatabase.Refresh();
-                EditorUtility.DisplayDialog("Thành công", $"Đã lưu cấu hình AppLovin vào {_targetExportPath} (các khoá khác giữ nguyên).", "OK");
+                EditorUtility.DisplayDialog("Thành công", $"Đã lưu cấu hình AppLovin vào {_targetExportPath} (các khoá khác giữ nguyên)." +
+                    (syncedToMax ? "\n\nSDK Key cũng đã được ghi vào AppLovin Integration Manager (AppLovinSettings)." : ""), "OK");
             }
             catch (Exception ex)
             {
                 EditorUtility.DisplayDialog("Lỗi", $"Lỗi ghi file cấu hình: {ex.Message}", "OK");
+            }
+        }
+
+        // AppLovin đã đánh dấu MaxSdk.SetSdkKey là lỗi thời: SDK Key phải nằm trong AppLovin Integration Manager
+        // (asset AppLovinSettings) để lúc build được ghi vào AndroidManifest / Info.plist. Ghi giúp khi project có MAX SDK.
+        // Dùng reflection vì AppLovinSettings nằm trong assembly Editor của MAX, có thể chưa được cài.
+        private static bool SyncSdkKeyToIntegrationManager(string sdkKey)
+        {
+            if (string.IsNullOrEmpty(sdkKey)) return false;
+            try
+            {
+                var settingsType = Type.GetType("AppLovinSettings, MaxSdk.Scripts.IntegrationManager.Editor");
+                var instance = settingsType?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as UnityEngine.Object;
+                var keyProperty = settingsType?.GetProperty("SdkKey", BindingFlags.Public | BindingFlags.Instance);
+                if (instance == null || keyProperty == null) return false;
+
+                if ((string)keyProperty.GetValue(instance) != sdkKey)
+                {
+                    keyProperty.SetValue(instance, sdkKey);
+                    EditorUtility.SetDirty(instance);
+                    AssetDatabase.SaveAssets();
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[AppLovinEditor] Không ghi được SDK Key vào AppLovin Integration Manager: {ex.Message}");
+                return false;
             }
         }
 

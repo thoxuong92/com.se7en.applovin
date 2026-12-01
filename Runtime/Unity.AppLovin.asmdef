@@ -2,7 +2,8 @@
     "name": "Unity.AppLovin",
     "rootNamespace": "Unity.AppLovin",
     "references": [
-        "Unity.Core"
+        "Unity.Core",
+        "MaxSdk.Scripts"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

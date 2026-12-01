@@ -24,7 +24,8 @@ Package module tích hợp giải pháp trung gian quảng cáo (**Mediation Ads
    - Ghi SDK Key / Ad Unit ID vào `Assets/Resources/Info_Android.json` (hoặc `Info.json`, `Info_iOS.json`). Chỉ sửa các khoá cấp ngoài cùng của AppLovin (`SDKMax`, `AppOpen`, `Banner`, `Interstitial`, `Rewarded`, `BannerPosition`, `SE7ENManageMax`), giữ nguyên mọi khoá khác như `AdjustToken` và mọi dữ liệu lồng bên trong (vd. `data.max.sdkKey` của game). Tên khoá phân biệt hoa thường.
 
 4. **IL2CPP Stripping Safe**:
-   - Kèm file `link.xml` bảo vệ các symbol của MAX SDK khi build release với Managed Stripping Level = High.
+   - Assembly `Unity.AppLovin` được đánh dấu `[assembly: AlwaysLinkAssembly]`, nên adapter vẫn tự đăng ký trên thiết bị dù không code nào của game tham chiếu tới nó (từ bản 1.0.6; các bản trước bị Unity loại khỏi bản build).
+   - File `link.xml` trong package không được Unity dùng. Nếu build với Managed Stripping Level = High mà thiếu symbol của MAX SDK, chép nội dung file đó vào một `link.xml` trong `Assets/`.
 
 ---
 
@@ -39,7 +40,11 @@ Vì vậy package chỉ khởi tạo MAX khi được bật rõ ràng:
 | không có / `"false"` (mặc định) | Không khởi tạo MAX, không gắn callback doanh thu. `AdsService` chạy chế độ giả lập. Dùng khi game có code quảng cáo riêng. |
 | `"true"` | Khởi tạo MAX bằng `SDKMax`, tự tải / hiển thị quảng cáo và báo doanh thu. Khi đó code của game **không** được tự khởi tạo MAX hay tự báo doanh thu. |
 
-Bật / tắt bằng ô **"Package SE7EN khởi tạo MAX…"** trong cửa sổ Setup rồi bấm **Lưu Cấu Hình Vào Resources**.
+Bật / tắt bằng ô **"Package SE7EN khởi tạo MAX…"** trong cửa sổ Setup rồi bấm **Lưu Cấu Hình Vào Resources**. Nút này cũng ghi SDK Key vào AppLovin Integration Manager (`AppLovinSettings`), nơi MAX đọc key khi build.
+
+Package chỉ gọi được MAX khi project có **AppLovin MAX SDK** (`com.applovin.mediation.ads`, cài ở `Unity Core > Package Manager Hub > Plugins`; đã thử với bản 8.7.1): khi đó `Unity.AppLovin.asmdef` bật define `APPLOVIN_MAX_ENABLED` và phần code gọi MAX mới được biên dịch. Thiếu SDK thì `AdsService` chạy giả lập và log nói rõ lý do. Nếu MAX được cài bằng `.unitypackage` (thư mục `Assets/MaxSdk`) thay vì UPM, thêm `APPLOVIN_MAX_ENABLED` vào Scripting Define Symbols.
+
+Bản 1.0.5 trở về trước không gọi được hàm nào của MAX (bật `SE7ENManageMax` thì quảng cáo không bao giờ tải): dùng từ 1.0.6.
 
 Bản 1.0.3 trở về trước có nút **Copy Android AAR Plugins** chép `ads_resource.aar` vào `Assets/Plugins/Android/`. File đó hỏng (đường dẫn trong file dùng dấu `\`) và làm build Android lỗi; từ 1.0.4 nút này bị bỏ, cửa sổ Setup hiện nút **Xoá ads_resource.aar khỏi project** nếu còn file cũ.
 
