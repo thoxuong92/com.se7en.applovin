@@ -2,6 +2,27 @@
 
 All notable changes to this package will be documented in this file.
 
+## [1.1.0] - 2026-12-01
+Needs `com.se7en.core` 1.1.0. The adapter now implements `IAdsServiceExtended`.
+
+### Fixed
+- In mock mode (the default while `SE7ENManageMax` is off, also when the SDK key or the MAX SDK is missing) `ShowRewarded` granted the reward at once, in release builds too: a release that called `AdsService.ShowRewarded` without the package managing MAX gave players the reward with no ad. Mock ads are now simulated only in the Editor and in development builds. In a release build every `CanShow*` is `false` and `ShowRewarded` returns `false`.
+- Load retries used `async void` with `Task.Delay` and kept running after `Shutdown()` and after leaving Play mode, logging failures and calling MAX while nothing was playing. Each wait is now cancelled through a `CancellationToken` when the adapter shuts down. A show call for an ad that is not loaded no longer starts a second load while a load or a retry is pending.
+- A rewarded ad's result was reported when the reward event arrived, while the ad was still on screen, and a reward event arriving just after the ad closed was reported as "no reward". The result is now reported once, when the ad closes; if the reward event has not arrived yet the adapter waits 0.5 s for it.
+
+### Added
+- Privacy: `AppLovinPrivacy.SetHasUserConsent`, `SetDoNotSell` and `SetAgeRestrictedUser`, applied before `MaxSdk.InitializeSdk` and again whenever they change. With `"SE7ENMaxManualInit": "true"` in `Info*.json` the package waits for `AppLovinAdsAdapter.Current.StartSdk()`, so a game can ask for consent or age first. MAX SDK 13 and later have no age-restricted flag (AppLovin does not serve child users), so for an age-restricted user the package does not initialize MAX and shows no ads; the flag is kept in PlayerPrefs for later sessions.
+- MREC: `"MREC"` ad unit key in `Info*.json` (also a field in the Setup window), shown through `AdsService.ShowMrec(placement, position)` / `HideMrec()`. The MREC is created on its first show, so a game that never shows one requests none. MREC clicks and revenue are reported.
+- Display, click and failure reporting: the adapter binds MAX's `OnAdDisplayedEvent` and `OnAdClickedEvent` for interstitial, rewarded and app open ads and `OnAdClickedEvent` for banner and MREC. `AdsService` (core 1.1.0) turns them into the `show_*_ads` / `_success` / `_click` analytics events, `OnAdDisplayed` / `OnAdClicked`, and counts an ad only once it is displayed. A show call that cannot display reports why (`NotInitialized`, `NotReady`, `NoInternet`, `AlreadyShowing`, `DisplayFailed`, `AdsDisabled`).
+- `AdsService.GetAdState` reports `Loading` / `Ready` / `Showing` per ad format from MAX, and `Disabled` for a format with no ad unit.
+- Banner: `ShowBanner(placement)` now passes the placement to MAX (`SetBannerPlacement`; it applies to banner ads loaded after the call, and is reported with their revenue), so each screen can use its own. New `Info*.json` keys `"BannerColor"` (`Black`, `White` or `#RRGGBB`; the existing `BannerColor` setting was never read) and `"BannerAdaptive"` (`true` by default, as in MAX). `BannerOptions.Adaptive` / `BackgroundColor` override them per call; changing `Adaptive` recreates the banner.
+- Testing: `Info*.json` keys `"MaxTestDeviceIds"` (JSON array or comma-separated advertising IDs, registered before init), `"MaxVerboseLogging"` and `"MaxMediationDebugger"` (opens the Mediation Debugger after init, development builds only), and `AppLovinAdsAdapter.Current.ShowMediationDebugger()`.
+
+- Diagnostics (core `DiagnosticsMode`, launch argument `se7en_debug`): an `AppLovin MAX` section with the mode the adapter runs in and why, the masked SDK key, every ad unit ID, banner settings, test device IDs, privacy flags, MAX plugin version, country, whether MAX test mode is on, and each mediated network with its adapter and SDK version; a line for every ad load success or failure; MAX verbose logging is turned on. The launch argument `se7en_max_debugger` opens the Mediation Debugger after init on any build.
+
+### Not supported
+- Collapsible banners: `BannerOptions.Collapsible` is ignored with one warning. AppLovin's Google adapter (checked in `AppLovin-MAX-SDK-Android`, `GoogleMediationAdapter.java`) reads no collapsible parameter, so MAX cannot request AdMob collapsible banners.
+
 ## [1.0.6] - 2026-12-01
 ### Fixed
 - With `"SE7ENManageMax": "true"` and the AppLovin MAX SDK installed, the package never initialized MAX and never loaded or showed an ad. The adapter looked up every `MaxSdk` method by reflection, but those methods are static members of `MaxSdk`'s base class (`MaxSdkAndroid` / `MaxSdkiOS` / `MaxSdkUnityEditor`), which `Type.GetMethod` does not return, and several signatures did not match (`InitializeSdk`, `CreateBanner`, `ShowInterstitial`…). Every lookup returned `null`, so each call was skipped without an error and `AdsService.CanShow*` stayed `false`. The adapter now calls the MAX API directly, compiled under `APPLOVIN_MAX_ENABLED`; `Unity.AppLovin.asmdef` references `MaxSdk.Scripts`. Tested with `com.applovin.mediation.ads` 8.7.1.

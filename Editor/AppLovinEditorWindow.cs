@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -31,6 +31,7 @@ namespace Unity.AppLovin.Editor
         private string _bannerId = "";
         private string _interstitialId = "";
         private string _rewardedId = "";
+        private string _mrecId = "";
         private BannerPosition _bannerPos = BannerPosition.BottomCenter;
         private bool _manageMax;
         private string _targetExportPath = ConfigFiles[0];
@@ -58,7 +59,7 @@ namespace Unity.AppLovin.Editor
 
         private void LoadCurrentSettings()
         {
-            _sdkKey = _appOpenId = _bannerId = _interstitialId = _rewardedId = "";
+            _sdkKey = _appOpenId = _bannerId = _interstitialId = _rewardedId = _mrecId = "";
             _bannerPos = BannerPosition.BottomCenter;
             _manageMax = false;
             try
@@ -71,6 +72,7 @@ namespace Unity.AppLovin.Editor
                 _bannerId = ExtractValue(json, "Banner", "BannerId");
                 _interstitialId = ExtractValue(json, "Interstitial", "InterstitialId");
                 _rewardedId = ExtractValue(json, "Rewarded", "RewardedId");
+                _mrecId = ExtractValue(json, "MREC", "Mrec", "MRec", "MrecId");
                 if (Enum.TryParse(ExtractValue(json, "BannerPosition"), true, out BannerPosition pos)) _bannerPos = pos;
                 _manageMax = string.Equals(ExtractValue(json, AppLovinConfig.ManageMaxKey), "true", StringComparison.OrdinalIgnoreCase);
             }
@@ -143,6 +145,7 @@ namespace Unity.AppLovin.Editor
             _bannerId = EditorGUILayout.TextField("Banner Ad Unit ID:", _bannerId);
             _interstitialId = EditorGUILayout.TextField("Interstitial Ad Unit ID:", _interstitialId);
             _rewardedId = EditorGUILayout.TextField("Rewarded Ad Unit ID:", _rewardedId);
+            _mrecId = EditorGUILayout.TextField("MREC Ad Unit ID (tuỳ chọn):", _mrecId);
             _bannerPos = (BannerPosition)EditorGUILayout.EnumPopup("Vị trí Banner mặc định:", _bannerPos);
 
             EditorGUILayout.Space(6);
@@ -178,6 +181,8 @@ namespace Unity.AppLovin.Editor
                 json = SetValue(json, "Banner", _bannerId, "BannerId");
                 json = SetValue(json, "Interstitial", _interstitialId, "InterstitialId");
                 json = SetValue(json, "Rewarded", _rewardedId, "RewardedId");
+                // Không có MREC thì không thêm khoá rỗng vào file.
+                if (!string.IsNullOrEmpty(_mrecId) || !string.IsNullOrEmpty(ExtractValue(json, "MREC", "Mrec", "MRec", "MrecId"))) json = SetValue(json, "MREC", _mrecId, "Mrec", "MRec", "MrecId");
                 json = SetValue(json, "BannerPosition", _bannerPos.ToString());
                 json = SetValue(json, AppLovinConfig.ManageMaxKey, _manageMax ? "true" : "false");
 
